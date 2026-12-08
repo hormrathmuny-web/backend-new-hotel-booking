@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { getRoomById } from "../../../services/room-service";
+import { useEffect, useState } from "react";
+import { createBooking, getRoomById } from "../../../services/room-service";
 import styles from "../booking.module.css";
 
 function getNightCount(checkIn, checkOut) {
@@ -23,20 +23,31 @@ function getToday() {
 
 export default function BookingForm({ roomId, initialValues }) {
   const router = useRouter();
-  const room = getRoomById(roomId);
+  const [room, setRoom] = useState(null);
+  const [loadingRoom, setLoadingRoom] = useState(true);
   const initialAdults = Math.max(1, parseInt(initialValues.adults, 10) || 1);
   const initialChildren = Math.max(0, parseInt(initialValues.children, 10) || 0);
   const [guestName, setGuestName] = useState("");
   const [email, setEmail] = useState("");
   const [checkIn, setCheckIn] = useState(initialValues.checkIn);
   const [checkOut, setCheckOut] = useState(initialValues.checkOut);
-  const [adults, setAdults] = useState(Math.min(room ? room.maxAdults : 1, initialAdults));
-  const [children, setChildren] = useState(Math.min(room ? room.maxChildren : 0, initialChildren));
+  const [adults, setAdults] = useState(Math.min(4, initialAdults));
+  const [children, setChildren] = useState(Math.min(4, initialChildren));
   const [message, setMessage] = useState("");
   const [confirmation, setConfirmation] = useState(null);
   const nights = getNightCount(checkIn, checkOut);
 
+  useEffect(() => {
+    let active = true;
+    getRoomById(roomId)
+      .then((data) => { if (active) setRoom(data); })
+      .catch(() => { if (active) setMessage("Could not load this room from the hotel service."); })
+      .finally(() => { if (active) setLoadingRoom(false); });
+    return () => { active = false; };
+  }, [roomId]);
+
   if (!room) {
+    if (loadingRoom) return <main className={styles.page}><p>Loading room…</p></main>;
     return (
       <main className={styles.page}>
         <header className={styles.header}><Link className={styles.brand} href="/">stay<span>easy</span></Link></header>
@@ -49,7 +60,7 @@ export default function BookingForm({ roomId, initialValues }) {
     );
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (checkIn < getToday()) {
       setMessage("Choose a check-in date that is today or later.");
@@ -60,57 +71,12 @@ export default function BookingForm({ roomId, initialValues }) {
       return;
     }
 
-    const booking = {
-      reference: "SE-" + Date.now().toString(36).toUpperCase(),
-      status: "confirmed",
-      roomId: room.id,
-      roomName: room.name,
-      guestName,
-      email,
-      checkIn,
-      checkOut,
-      adults,
-      children,
-      nights,
-      total: room.price * nights,
-    };
-
     try {
-      const savedBookings = JSON.parse(localStorage.getItem("stayeasy.bookings") || "[]");
-      const overlappingBookings = savedBookings.filter(
-        (savedBooking) =>
-          savedBooking.roomId === room.id &&
-          savedBooking.status === "confirmed" &&
-          savedBooking.checkIn < checkOut &&
-          savedBooking.checkOut > checkIn,
-      ).length;
-      if (overlappingBookings >= room.inventory) {
-        setMessage("This room is no longer available for those dates. Please choose another room or dates.");
-        return;
-      }
-      localStorage.setItem("stayeasy.bookings", JSON.stringify([booking, ...savedBookings]));
-      window.dispatchEvent(new Event("stayeasy-bookings-updated"));
-    } catch {
-      setMessage("Your browser could not save this booking. Please try again.");
-      return;
-    }
-    setConfirmation(booking);
-    setMessage("");
-  }
-
-  function cancelBooking() {
-    try {
-      const savedBookings = JSON.parse(localStorage.getItem("stayeasy.bookings") || "[]");
-      const updatedBookings = savedBookings.map((booking) =>
-        booking.reference === confirmation.reference
-          ? { ...booking, status: "cancelled" }
-          : booking,
-      );
-      localStorage.setItem("stayeasy.bookings", JSON.stringify(updatedBookings));
-      window.dispatchEvent(new Event("stayeasy-bookings-updated"));
-      setConfirmation({ ...confirmation, status: "cancelled" });
-    } catch {
-      setMessage("Your browser could not update this booking.");
+      const booking = await createBooking({ roomId: room.id, guestName, email, checkIn, checkOut, adults, children });
+      setConfirmation({ ...booking, roomName: room.name });
+      setMessage("");
+    } catch (error) {
+      setMessage(error.details?.roomId?.[0] || error.message || "The booking could not be saved. Please try again.");
     }
   }
 
@@ -130,8 +96,8 @@ export default function BookingForm({ roomId, initialValues }) {
 
         {confirmation ? (
           <section className={styles.confirmationPanel} aria-live="polite">
-            <span className={styles.kicker}>{confirmation.status === "cancelled" ? "Booking cancelled" : "Booking request confirmed"}</span>
-            <h2>{confirmation.status === "cancelled" ? "Your reservation is cancelled." : "Thank you, " + confirmation.guestName + "."}</h2>
+            <span className={styles.kicker}>Booking confirmed</span>
+            <h2>{"Thank you, " + confirmation.guestName + "."}</h2>
             <div className={styles.confirmationReference}>
               <span>Reference</span><strong>{confirmation.reference}</strong>
             </div>
@@ -141,10 +107,7 @@ export default function BookingForm({ roomId, initialValues }) {
               <div><dt>Guests</dt><dd>{confirmation.adults} adults · {confirmation.children} children</dd></div>
               <div><dt>Total</dt><dd>{"$"}{confirmation.total}</dd></div>
             </dl>
-            {confirmation.status !== "cancelled" && (
-              <button className={styles.cancelButton} type="button" onClick={cancelBooking}>Cancel this booking</button>
-            )}
-            <p className={styles.demoNote}>This confirmation is saved in this browser. Connect a booking service to confirm inventory and manage reservations across devices.</p>
+            <p>Your reservation has been saved by the hotel booking service.</p>
             <Link className={styles.backLink} href="/rooms">Browse more rooms</Link>
           </section>
         ) : (

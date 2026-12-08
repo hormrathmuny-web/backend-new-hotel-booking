@@ -1,15 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRoomById, roomCatalog } from "../../../services/room-service";
+import { getRoomById } from "../../../services/room-service";
 import styles from "./room.module.css";
-
-export function generateStaticParams() {
-  return roomCatalog.map((room) => ({ id: String(room.id) }));
-}
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const room = getRoomById(id);
+  const room = await getRoomById(id).catch(() => null);
   return {
     title: room ? room.name + " | StayEasy" : "Room not found | StayEasy",
   };
@@ -17,7 +13,7 @@ export async function generateMetadata({ params }) {
 
 export default async function RoomDetailsPage({ params }) {
   const { id } = await params;
-  const room = getRoomById(id);
+  const room = await getRoomById(id).catch(() => null);
   if (!room) notFound();
 
   return (
@@ -29,7 +25,7 @@ export default async function RoomDetailsPage({ params }) {
 
       <section className={styles.roomIntro}>
         <div>
-          <p className={styles.kicker}>{room.type} room · {room.size}</p>
+          <p className={styles.kicker}>{room.type} room{room.size ? " · " + room.size : ""}</p>
           <h1>{room.name}</h1>
           <p>{room.description}</p>
         </div>
@@ -65,7 +61,7 @@ export default async function RoomDetailsPage({ params }) {
           <h2>Room to rest<br />and recharge.</h2>
           <p>{room.description} Designed for an easy, comfortable stay, with useful details close at hand.</p>
           <div className={styles.roomFacts}>
-            <span><strong>{room.size}</strong>Room size</span>
+            {room.size && <span><strong>{room.size}</strong>Room size</span>}
             <span><strong>{room.maxAdults}</strong>Adults max</span>
             <span><strong>{room.maxChildren}</strong>Children max</span>
           </div>

@@ -1,78 +1,33 @@
-export const roomCatalog = [
-  {
-    id: 1,
-    type: "Standard",
-    name: "Standard Room",
-    price: 25,
-    inventory: 6,
-    maxAdults: 2,
-    maxChildren: 1,
-    size: "24 m²",
-    description: "A calm, comfortable room with the essentials for an easy stay.",
-    image: "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1400&q=85",
-    photos: [
-      "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1400&q=85",
-      "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1000&q=85",
-      "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1000&q=85",
-    ],
-    amenities: ["Queen bed", "Air conditioning", "Wi-Fi", "Private bathroom", "Work desk"],
-  },
-  {
-    id: 2,
-    type: "Deluxe",
-    name: "Deluxe Double Room",
-    price: 45,
-    inventory: 4,
-    maxAdults: 2,
-    maxChildren: 2,
-    size: "32 m²",
-    description: "A little more space to stretch out, with a comfortable sitting area.",
-    image: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1400&q=85",
-    photos: [
-      "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1400&q=85",
-      "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1000&q=85",
-      "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1000&q=85",
-    ],
-    amenities: ["King bed", "Sitting area", "Air conditioning", "Wi-Fi", "Private bathroom", "Tea & coffee"],
-  },
-  {
-    id: 3,
-    type: "Suite",
-    name: "Garden Suite",
-    price: 80,
-    inventory: 2,
-    maxAdults: 2,
-    maxChildren: 2,
-    size: "48 m²",
-    description: "A separate lounge and a little extra room to make yourself at home.",
-    image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=85",
-    photos: [
-      "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=85",
-      "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1000&q=85",
-      "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1000&q=85",
-    ],
-    amenities: ["King bed", "Separate lounge", "Air conditioning", "Wi-Fi", "Private bathroom", "Mini fridge"],
-  },
-  {
-    id: 4,
-    type: "Family",
-    name: "Family Room",
-    price: 95,
-    inventory: 3,
-    maxAdults: 3,
-    maxChildren: 3,
-    size: "56 m²",
-    description: "Room for the whole family, with flexible sleeping space and room to unwind.",
-    image: "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1400&q=85",
-    photos: [
-      "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1400&q=85",
-      "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1000&q=85",
-      "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?auto=format&fit=crop&w=1000&q=85",
-    ],
-    amenities: ["King bed + twin beds", "Family seating area", "Air conditioning", "Wi-Fi", "Private bathroom", "Mini fridge"],
-  },
-];
+const apiBase = (process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000/api").replace(/\/$/, "");
+
+async function request(path, options = {}) {
+  const response = await fetch(apiBase + path, {
+    ...options,
+    headers: { Accept: "application/json", "Content-Type": "application/json", ...options.headers },
+    cache: "no-store",
+  });
+  const body = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const error = new Error(body.message || "The hotel service could not complete the request.");
+    error.details = body.errors || {};
+    throw error;
+  }
+
+  return body.data;
+}
+
+export function getRooms({ checkIn, checkOut } = {}) {
+  const query = new URLSearchParams();
+  if (checkIn) query.set("checkIn", checkIn);
+  if (checkOut) query.set("checkOut", checkOut);
+  return request("/room-types" + (query.size ? "?" + query.toString() : ""));
+}
 
 export function getRoomById(id) {
-  return roomCatalog.find((room) => room.id === Number(id));
+  return request("/room-types/" + encodeURIComponent(id));
+}
+
+export function createBooking(booking) {
+  return request("/bookings", { method: "POST", body: JSON.stringify(booking) });
 }

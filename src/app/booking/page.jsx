@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { roomCatalog } from "../../services/room-service";
+import { getRooms } from "../../services/room-service";
 import styles from "./booking.module.css";
 
 export const metadata = {
@@ -7,7 +7,8 @@ export const metadata = {
   description: "Choose a room to start planning your StayEasy visit.",
 };
 
-export default function BookingStartPage() {
+export default async function BookingStartPage() {
+  const rooms = await getRooms().catch(() => []);
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -20,9 +21,9 @@ export default function BookingStartPage() {
         <p>Select a room to continue with your booking details.</p>
       </section>
       <section className={styles.roomList} aria-label="Available rooms">
-        {roomCatalog.map((room, index) => (
+        {rooms.map((room, index) => (
           <article className={styles.roomCard} key={room.id}>
-            <span className={styles.roomNumber}>0{index + 1}</span>
+            <span className={styles.roomNumber}>{String(index + 1).padStart(2, "0")}</span>
             <div>
               <h2>{room.name}</h2>
               <p>{room.description}</p>
@@ -31,6 +32,7 @@ export default function BookingStartPage() {
             <Link href={"/booking/" + room.id} aria-label={"Book " + room.name}>Choose room <span aria-hidden="true">→</span></Link>
           </article>
         ))}
+        {rooms.length === 0 && <p>Rooms are temporarily unavailable. Please try again shortly.</p>}
       </section>
     </main>
   );

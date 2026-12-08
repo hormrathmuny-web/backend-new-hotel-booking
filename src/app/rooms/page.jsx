@@ -2,10 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { roomCatalog } from "../../services/room-service";
+import { getRooms } from "../../services/room-service";
 import styles from "./rooms.module.css";
-
-const roomTypes = ["All rooms", "Standard", "Deluxe", "Suite", "Family"];
 
 function getNights(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 0;
@@ -13,18 +11,6 @@ function getNights(checkIn, checkOut) {
     (new Date(checkOut + "T00:00:00Z") - new Date(checkIn + "T00:00:00Z")) /
       (1000 * 60 * 60 * 24),
   );
-}
-
-function getAvailableRoomCount(room, bookings, checkIn, checkOut) {
-  if (!checkIn || !checkOut) return room.inventory;
-  const overlappingBookings = bookings.filter(
-    (booking) =>
-      booking.roomId === room.id &&
-      booking.status === "confirmed" &&
-      booking.checkIn < checkOut &&
-      booking.checkOut > checkIn,
-  ).length;
-  return Math.max(0, room.inventory - overlappingBookings);
 }
 
 export default function RoomsPage() {
@@ -35,38 +21,31 @@ export default function RoomsPage() {
   const [selectedType, setSelectedType] = useState("All rooms");
   const [search, setSearch] = useState({ adults: 2, children: 0, checkIn: "", checkOut: "" });
   const [searchError, setSearchError] = useState("");
-  const [savedBookings, setSavedBookings] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const nights = getNights(search.checkIn, search.checkOut);
+  const roomTypes = ["All rooms", ...new Set(rooms.map((room) => room.type))];
 
   useEffect(() => {
-    function refreshBookings() {
-      try {
-        const stored = JSON.parse(localStorage.getItem("stayeasy.bookings") || "[]");
-        setSavedBookings(Array.isArray(stored) ? stored : []);
-      } catch {
-        setSavedBookings([]);
-      }
-    }
-
-    refreshBookings();
-    window.addEventListener("storage", refreshBookings);
-    window.addEventListener("stayeasy-bookings-updated", refreshBookings);
-    return () => {
-      window.removeEventListener("storage", refreshBookings);
-      window.removeEventListener("stayeasy-bookings-updated", refreshBookings);
-    };
-  }, []);
+    let active = true;
+    getRooms({ checkIn: search.checkIn, checkOut: search.checkOut })
+      .then((data) => { if (active) { setRooms(data); setLoadError(""); } })
+      .catch(() => { if (active) setLoadError("Could not load rooms. Check that the hotel service is running and try again."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [search.checkIn, search.checkOut]);
 
   const visibleRooms = useMemo(
     () =>
-      roomCatalog.filter((room) => {
+      rooms.filter((room) => {
         const matchesType = selectedType === "All rooms" || room.type === selectedType;
         const matchesGuests =
           room.maxAdults >= search.adults && room.maxChildren >= search.children;
         return matchesType && matchesGuests &&
-          getAvailableRoomCount(room, savedBookings, search.checkIn, search.checkOut) > 0;
+          room.available > 0;
       }),
-    [savedBookings, search, selectedType],
+    [rooms, search, selectedType],
   );
 
   function handleSearch(event) {
@@ -126,7 +105,7 @@ export default function RoomsPage() {
         <button className={styles.searchButton} type="submit">Find rooms <span aria-hidden="true">→</span></button>
       </form>
       {searchError && <p className={styles.searchError} role="alert">{searchError}</p>}
-      <p className={styles.rateNote}>Sample room inventory and nightly rates. Final availability can be confirmed when a booking service is connected.</p>
+      <p className={styles.rateNote}>Room rates and availability are supplied by the hotel booking service.</p>
 
       <section className={styles.results} aria-labelledby="results-heading">
         <div className={styles.resultsHeading}>
@@ -150,7 +129,7 @@ export default function RoomsPage() {
           ))}
         </div>
 
-        {visibleRooms.length > 0 ? (
+        {loadError ? <p className={styles.searchError} role="alert">{loadError}</p> : loading ? <p>Loading available rooms…</p> : visibleRooms.length > 0 ? (
           <div className={styles.roomGrid}>
             {visibleRooms.map((room) => (
               <article className={styles.roomCard} key={room.id}>
@@ -165,15 +144,15 @@ export default function RoomsPage() {
                 <div className={styles.roomBody}>
                   <div className={styles.roomTitleLine}>
                     <h3>{room.name}</h3>
-                    <span className={styles.roomSize}>{room.size}</span>
+                    {room.size && <span className={styles.roomSize}>{room.size}</span>}
                   </div>
                   <p className={styles.description}>{room.description}</p>
                   <p className={styles.capacity}>
                     Up to {room.maxAdults} adults{room.maxChildren > 0 ? " + " + room.maxChildren + " children" : ""}
                   </p>
                   <p className={styles.availability}>
-                    {getAvailableRoomCount(room, savedBookings, search.checkIn, search.checkOut)}{" "}
-                    {getAvailableRoomCount(room, savedBookings, search.checkIn, search.checkOut) === 1 ? "room" : "rooms"} available for these dates
+                    {room.available}{" "}
+                    {room.available === 1 ? "room" : "rooms"} available for these dates
                   </p>
                   <div className={styles.amenities}>
                     {room.amenities.slice(0, 3).map((amenity) => <span key={amenity}>{amenity}</span>)}
