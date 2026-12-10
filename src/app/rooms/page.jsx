@@ -31,7 +31,7 @@ export default function RoomsPage() {
     let active = true;
     getRooms({ checkIn: search.checkIn, checkOut: search.checkOut })
       .then((data) => { if (active) { setRooms(data); setLoadError(""); } })
-      .catch(() => { if (active) setLoadError("Could not load rooms. Check that the hotel service is running and try again."); })
+      .catch(() => { if (active) setLoadError("Rooms aren’t available right now. Please try again shortly."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [search.checkIn, search.checkOut]);
@@ -70,10 +70,7 @@ export default function RoomsPage() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/">stay<span>easy</span></Link>
-        <Link className={styles.headerLink} href="/">Back to home <span aria-hidden="true">↗</span></Link>
-      </header>
+
 
       <section className={styles.intro}>
         <p className={styles.kicker}>Find your place to stay</p>
@@ -81,7 +78,7 @@ export default function RoomsPage() {
         <p>Choose your dates and guests to find a room that feels just right.</p>
       </section>
 
-      <form className={styles.searchPanel} onSubmit={handleSearch}>
+      <form id="availability" className={styles.searchPanel} onSubmit={handleSearch}>
         <label>
           Check in
           <input required type="date" value={checkIn} onChange={(event) => setCheckIn(event.target.value)} />
@@ -102,7 +99,7 @@ export default function RoomsPage() {
             {[0, 1, 2, 3, 4].map((count) => <option key={count} value={count}>{count} {count === 1 ? "child" : "children"}</option>)}
           </select>
         </label>
-        <button className={styles.searchButton} type="submit">Find rooms <span aria-hidden="true">→</span></button>
+        <button className={styles.searchButton} type="submit">See Available Rooms <span aria-hidden="true">→</span></button>
       </form>
       {searchError && <p className={styles.searchError} role="alert">{searchError}</p>}
       <p className={styles.rateNote}>Room rates and availability are supplied by the hotel booking service.</p>
@@ -161,9 +158,9 @@ export default function RoomsPage() {
                     <p className={styles.price}>{"$"}{room.price}<span> / night</span>
                       {nights > 0 && <small>{"$"}{room.price * nights} total for {nights} nights</small>}
                     </p>
-                    <Link className={styles.detailsButton} href={"/rooms/" + room.id}>Room details <span aria-hidden="true">↗</span></Link>
+                    <Link className={styles.detailsButton} href={"/rooms/" + room.id}>View Room Details <span aria-hidden="true">↗</span></Link>
                   </div>
-                  <Link className={styles.bookButton} href={bookingHref(room.id)}>Choose this room <span aria-hidden="true">→</span></Link>
+                  <Link className={styles.bookButton} href={bookingHref(room.id)}>Book this room <span aria-hidden="true">→</span></Link>
                 </div>
               </article>
             ))}

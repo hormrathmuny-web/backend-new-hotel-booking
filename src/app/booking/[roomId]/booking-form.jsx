@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createBooking, getRoomById } from "../../../services/room-service";
+import GuestContactFields from "@/components/booking/guest-contact-fields";
+import { getGuestContactErrors, validateGuestContact } from "@/lib/guest-contact";
 import styles from "../booking.module.css";
 
 function getNightCount(checkIn, checkOut) {
@@ -27,13 +29,14 @@ export default function BookingForm({ roomId, initialValues }) {
   const [loadingRoom, setLoadingRoom] = useState(true);
   const initialAdults = Math.max(1, parseInt(initialValues.adults, 10) || 1);
   const initialChildren = Math.max(0, parseInt(initialValues.children, 10) || 0);
-  const [guestName, setGuestName] = useState("");
-  const [email, setEmail] = useState("");
+  const [guestContact, setGuestContact] = useState({ name: "", email: "", phone: "" });
+  const [contactErrors, setContactErrors] = useState({});
   const [checkIn, setCheckIn] = useState(initialValues.checkIn);
   const [checkOut, setCheckOut] = useState(initialValues.checkOut);
   const [adults, setAdults] = useState(Math.min(4, initialAdults));
   const [children, setChildren] = useState(Math.min(4, initialChildren));
   const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const nights = getNightCount(checkIn, checkOut);
 
@@ -41,7 +44,7 @@ export default function BookingForm({ roomId, initialValues }) {
     let active = true;
     getRoomById(roomId)
       .then((data) => { if (active) setRoom(data); })
-      .catch(() => { if (active) setMessage("Could not load this room from the hotel service."); })
+      .catch(() => { if (active) setMessage("We couldn’t load this room right now. Please try again shortly."); })
       .finally(() => { if (active) setLoadingRoom(false); });
     return () => { active = false; };
   }, [roomId]);
@@ -50,7 +53,7 @@ export default function BookingForm({ roomId, initialValues }) {
     if (loadingRoom) return <main className={styles.page}><p>Loading room…</p></main>;
     return (
       <main className={styles.page}>
-        <header className={styles.header}><Link className={styles.brand} href="/">stay<span>easy</span></Link></header>
+
         <section className={styles.intro}>
           <p className={styles.kicker}>Let’s find the right room</p>
           <h1>Room not<br /><em>found.</em></h1>
@@ -62,6 +65,9 @@ export default function BookingForm({ roomId, initialValues }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    const invalidContact = validateGuestContact(guestContact);
+    setContactErrors(invalidContact);
+    if (Object.keys(invalidContact).length > 0) return;
     if (checkIn < getToday()) {
       setMessage("Choose a check-in date that is today or later.");
       return;
@@ -71,21 +77,22 @@ export default function BookingForm({ roomId, initialValues }) {
       return;
     }
 
+    setSubmitting(true);
     try {
-      const booking = await createBooking({ roomId: room.id, guestName, email, checkIn, checkOut, adults, children });
+      const booking = await createBooking({ roomId: room.id, guestName: guestContact.name, email: guestContact.email, phone: guestContact.phone, checkIn, checkOut, adults, children });
       setConfirmation({ ...booking, roomName: room.name });
       setMessage("");
     } catch (error) {
+      setContactErrors(getGuestContactErrors(error));
       setMessage(error.details?.roomId?.[0] || error.message || "The booking could not be saved. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/">stay<span>easy</span></Link>
-        <button className={styles.backLink} type="button" onClick={() => router.back()}>← Go back</button>
-      </header>
+
       <div className={styles.bookingLayout}>
         <section className={styles.bookingIntro}>
           <p className={styles.kicker}>{confirmation ? "Reservation status" : "A room of your own"}</p>
@@ -120,14 +127,7 @@ export default function BookingForm({ roomId, initialValues }) {
               <p className={styles.price}>{"$"}{room.price}<span> / night</span></p>
             </div>
             <form className={styles.form} onSubmit={handleSubmit}>
-              <label>
-                Full name
-                <input autoComplete="name" name="guestName" onChange={(event) => setGuestName(event.target.value)} required value={guestName} />
-              </label>
-              <label>
-                Email address
-                <input autoComplete="email" name="email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
-              </label>
+              <GuestContactFields value={guestContact} onChange={setGuestContact} errors={contactErrors} onErrorChange={(key, value) => setContactErrors((current) => ({ ...current, [key]: value }))} />
               <div className={styles.fieldRow}>
                 <label>
                   Check in
@@ -160,7 +160,7 @@ export default function BookingForm({ roomId, initialValues }) {
                 <span>{nights > 0 ? nights + (nights === 1 ? " night" : " nights") : "Choose your dates"}</span>
                 <strong>{nights > 0 ? "$" + (nights * room.price) : "—"}</strong>
               </div>
-              <button className={styles.submitButton} type="submit">Confirm booking <span aria-hidden="true">→</span></button>
+              <button className={styles.submitButton} type="submit" disabled={submitting}>{submitting ? "Sending..." : "Confirm Booking"}</button>
               {message && <p className={styles.message} role="alert">{message}</p>}
             </form>
           </section>

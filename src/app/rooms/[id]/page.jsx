@@ -18,10 +18,7 @@ export default async function RoomDetailsPage({ params }) {
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/">stay<span>easy</span></Link>
-        <Link className={styles.headerLink} href="/rooms">← All rooms</Link>
-      </header>
+
 
       <section className={styles.roomIntro}>
         <div>
@@ -33,7 +30,7 @@ export default async function RoomDetailsPage({ params }) {
           <span>From</span>
           <strong>{"$"}{room.price}</strong>
           <small>per night</small>
-          <Link href={"/booking/" + room.id}>Choose this room <span aria-hidden="true">→</span></Link>
+          <Link href={"/booking/" + room.id}>Book this room <span aria-hidden="true">→</span></Link>
         </div>
       </section>
 
@@ -75,14 +72,7 @@ export default async function RoomDetailsPage({ params }) {
         </div>
       </section>
 
-      <section className={styles.bookingNote}>
-        <div>
-          <p className={styles.kicker}>Make it yours</p>
-          <h2>Ready to settle in?</h2>
-          <p>Choose your dates and guests to continue with this room.</p>
-        </div>
-        <Link href={"/booking/" + room.id}>Check dates & book <span aria-hidden="true">→</span></Link>
-      </section>
+
     </main>
   );
 }

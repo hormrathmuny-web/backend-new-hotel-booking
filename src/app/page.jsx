@@ -1,5 +1,8 @@
 import Link from "next/link";
 import styles from "./page.module.css";
+import { getSiteContent } from "@/services/site-service";
+import PublicHeader from "@/components/layout/public-header";
+import PublicFooter from "@/components/layout/public-footer";
 
 export const metadata = {
   title: "StayEasy | A place to feel at home",
@@ -7,48 +10,7 @@ export const metadata = {
     "Find your stay, reserve a table, plan a celebration, or discover what is nearby at StayEasy.",
 };
 
-const experiences = [
-  {
-    number: "01",
-    title: "A room for every kind of trip",
-    description:
-      "Settle into a comfortable single or double room, or make yourself at home in a family suite.",
-    label: "Rooms & suites",
-    href: "/rooms",
-    image:
-      "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1100&q=85",
-  },
-  {
-    number: "02",
-    title: "A table worth gathering around",
-    description:
-      "Make time for a relaxed meal, a special occasion, or a dinner shared with your favorite people.",
-    label: "Restaurant",
-    href: "/restaurant",
-    image:
-      "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1100&q=85",
-  },
-  {
-    number: "03",
-    title: "Bring everyone together",
-    description:
-      "Find a welcoming setting for celebrations, meetings, and the moments that deserve a little more room.",
-    label: "Halls & events",
-    href: "/halls",
-    image:
-      "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1100&q=85",
-  },
-  {
-    number: "04",
-    title: "Stay a little longer after sunset",
-    description:
-      "Ease into the evening with a rooftop drink, a good conversation, and a view of the city lights.",
-    label: "Skybar",
-    href: "/skybar",
-    image:
-      "https://images.unsplash.com/photo-1514933651103-005eec06c04b?auto=format&fit=crop&w=1100&q=85",
-  },
-];
+export const dynamic = "force-dynamic";
 
 const nearbyInterests = [
   { title: "Culture & heritage", detail: "Museums, landmarks & local stories", icon: "✳" },
@@ -56,38 +18,35 @@ const nearbyInterests = [
   { title: "Open air", detail: "Parks, waterfronts & scenic walks", icon: "↗" },
 ];
 
+function galleryLayoutClass(layout) {
+  const classes = {
+    large: styles.galleryPhotoLarge,
+    room: styles.galleryPhotoRoom,
+    dining: styles.galleryPhotoDining,
+    lounge: styles.galleryPhotoLounge,
+    skybar: styles.galleryPhotoSkybar,
+  };
+  return classes[layout] || styles.galleryPhotoRoom;
+}
+
 function Arrow({ diagonal = false }) {
   return <span aria-hidden="true">{diagonal ? "↗" : "→"}</span>;
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const content = await getSiteContent().catch(() => null);
+  const settings = content?.settings || null;
+  const experiences = content?.experiences || [];
+  const gallery = content?.gallery || [];
+
   return (
     <main className={styles.site}>
-      <div className={styles.notice}>
-        <span className={styles.noticeDot} />
-        A warm welcome, whatever brings you here
-        <Link href="/rooms">Find your stay <Arrow /></Link>
-      </div>
-
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/" aria-label="StayEasy home">
-          <span className={styles.brandMark} aria-hidden="true">S</span>
-          <span>stay<span className={styles.brandLight}>easy</span></span>
-        </Link>
-        <nav className={styles.nav} aria-label="Main navigation">
-          <Link href="#story">Our story</Link>
-          <Link href="#services">Stay & dine</Link>
-          <Link href="#gallery">Gallery</Link>
-          <Link href="#location">Location</Link>
-          <Link href="#contact">Contact & FAQs</Link>
-        </nav>
-        <Link className={styles.headerCta} href="/booking">
-          Book your stay <Arrow />
-        </Link>
-      </header>
-
+      <PublicHeader />
       <section className={styles.hero} aria-labelledby="hero-title">
-        <div className={styles.heroImage} />
+        <div
+          className={styles.heroImage}
+          style={settings?.heroImage ? { backgroundImage: `url("${settings.heroImage}")` } : undefined}
+        />
         <div className={styles.heroShade} />
         <div className={styles.heroContent}>
           <p className={styles.eyebrow}><span /> A little space to feel at home</p>
@@ -96,7 +55,7 @@ export default function HomePage() {
             Slow mornings, shared plates, and new places just around the corner. Your stay starts here.
           </p>
           <div className={styles.heroActions}>
-            <Link className={styles.primaryButton} href="/rooms">Explore our rooms <Arrow /></Link>
+            <Link className={styles.primaryButton} href="/rooms">View Rooms <Arrow /></Link>
             <Link className={styles.textButton} href="#experiences">See what you can do <span aria-hidden="true">↓</span></Link>
           </div>
         </div>
@@ -115,11 +74,15 @@ export default function HomePage() {
         <p className={styles.welcomeText}>
           Come for a comfortable night. Stay for <span>the little moments</span> that turn a trip into a story.
         </p>
-        <Link className={styles.underlinedLink} href="#story">Get to know us <Arrow /></Link>
       </section>
 
       <section className={styles.story} id="story">
-        <div className={styles.storyImage} role="img" aria-label="A calm, welcoming hotel interior" />
+        <div
+          className={styles.storyImage}
+          role="img"
+          aria-label="A calm, welcoming hotel interior"
+          style={settings?.storyImage ? { backgroundImage: `url("${settings.storyImage}")` } : undefined}
+        />
         <div className={styles.storyContent}>
           <p className={styles.sectionKicker}>The StayEasy feeling</p>
           <h2>A good stay<br />makes room<br />for <em>more.</em></h2>
@@ -129,7 +92,6 @@ export default function HomePage() {
           <p>
             Whether you’re here for a quiet night, a special meal, or a gathering with people you love, we’re here to make your time away feel a little more like your own.
           </p>
-          <Link className={styles.underlinedLink} href="#services">Discover the hotel <Arrow /></Link>
         </div>
       </section>
 
@@ -148,7 +110,7 @@ export default function HomePage() {
             <Link
               className={styles.experienceCard}
               href={experience.href}
-              key={experience.number}
+              key={experience.id}
             >
               <div
                 className={styles.cardImage}
@@ -162,15 +124,23 @@ export default function HomePage() {
                 <span className={styles.cardLabel}>{experience.label}</span>
                 <h3>{experience.title}</h3>
                 <p>{experience.description}</p>
-                <span className={styles.cardLink}>Discover <Arrow /></span>
+                <span className={styles.cardLink}>View Details <Arrow /></span>
               </div>
             </Link>
           ))}
         </div>
+        {experiences.length === 0 && (
+          <p className={styles.locationNote}>Experiences will appear here once they are added by the hotel team.</p>
+        )}
       </section>
 
       <section className={styles.gathering}>
-        <div className={styles.gatheringImage} role="img" aria-label="A warmly lit dining table ready for guests" />
+        <div
+          className={styles.gatheringImage}
+          role="img"
+          aria-label="A warmly lit dining table ready for guests"
+          style={settings?.gatheringImage ? { backgroundImage: `url("${settings.gatheringImage}")` } : undefined}
+        />
         <div className={styles.gatheringContent}>
           <p className={styles.sectionKicker}>For every kind of occasion</p>
           <h2>Some moments<br />are better <em>together.</em></h2>
@@ -182,7 +152,7 @@ export default function HomePage() {
             <span>Meetings & milestones</span>
             <span>Evenings around the table</span>
           </div>
-          <Link className={styles.darkButton} href="/halls">Plan your gathering <Arrow /></Link>
+          <Link className={styles.darkButton} href="/halls">View Event Spaces <Arrow /></Link>
         </div>
       </section>
 
@@ -223,12 +193,19 @@ export default function HomePage() {
           <p>Take a look around the spaces made for slowing down, sharing a meal, and celebrating together.</p>
         </div>
         <div className={styles.galleryGrid}>
-          <div className={`${styles.galleryPhoto} ${styles.galleryPhotoLarge}`} role="img" aria-label="Hotel pool and garden at dusk" />
-          <div className={`${styles.galleryPhoto} ${styles.galleryPhotoRoom}`} role="img" aria-label="A comfortable hotel room" />
-          <div className={`${styles.galleryPhoto} ${styles.galleryPhotoDining}`} role="img" aria-label="A restaurant table set for dinner" />
-          <div className={`${styles.galleryPhoto} ${styles.galleryPhotoLounge}`} role="img" aria-label="A warmly lit hotel lounge" />
-          <div className={`${styles.galleryPhoto} ${styles.galleryPhotoSkybar}`} role="img" aria-label="A rooftop bar in the evening" />
+          {gallery.map((photo) => (
+            <div
+              className={`${styles.galleryPhoto} ${galleryLayoutClass(photo.layout)}`}
+              key={photo.id}
+              role="img"
+              aria-label={photo.alt}
+              style={{ backgroundImage: `url("${photo.image}")` }}
+            />
+          ))}
         </div>
+        {gallery.length === 0 && (
+          <p className={styles.locationNote}>Gallery photos will appear here once they are added by the hotel team.</p>
+        )}
       </section>
 
       <section className={styles.location} id="location">
@@ -247,9 +224,12 @@ export default function HomePage() {
           </p>
           <div className={styles.addressCard}>
             <span className={styles.addressPin} aria-hidden="true">⌖</span>
-            <span><strong>Hotel address</strong><small>Add the hotel’s street address and city here.</small></span>
+            <span>
+              <strong>{settings?.hotelName || "Hotel address"}</strong>
+              <small>{settings?.address || "Address details will appear here once they are added."}</small>
+            </span>
           </div>
-          <Link className={styles.darkButton} href="/attractions">Explore nearby <Arrow /></Link>
+          <Link className={styles.darkButton} href="/attractions">Explore Nearby <Arrow /></Link>
         </div>
       </section>
 
@@ -258,8 +238,8 @@ export default function HomePage() {
           <p className={styles.sectionKicker}>We’re happy to help</p>
           <h2>Questions?<br /><em>Just ask.</em></h2>
           <p>For help with a stay, dining, or an event, get in touch with our team or start planning online.</p>
-          <Link className={styles.primaryButton} href="/booking">Plan your stay <Arrow /></Link>
-          <p className={styles.contactDetails}>Add the hotel’s phone number and email address here.</p>
+          <Link className={styles.primaryButton} href={settings?.email ? `mailto:${settings.email}` : settings?.phone ? `tel:${settings.phone.replace(/[^\d+]/g, "")}` : "/#location"}>{settings?.email ? "Email the hotel" : settings?.phone ? "Call the hotel" : "Find us"} <Arrow /></Link>
+          <p className={styles.contactDetails}>{settings?.phone && <a href={`tel:${settings.phone.replace(/[^\d+]/g, "")}`}>{settings.phone}</a>}{settings?.phone && settings?.email && " · "}{settings?.email && <a href={`mailto:${settings.email}`}>{settings.email}</a>}{!settings?.phone && !settings?.email && "Phone and email details will appear here once they are added."}</p>
         </div>
         <div className={styles.faqList}>
           <p className={styles.sectionKicker}>A few helpful answers</p>
@@ -285,30 +265,11 @@ export default function HomePage() {
       <section className={styles.lastCall}>
         <p className={styles.sectionKicker}>Your next chapter starts here</p>
         <h2>We saved you<br />a <em>place.</em></h2>
-        <Link className={styles.primaryButton} href="/booking">Make a reservation <Arrow /></Link>
+        <Link className={styles.textButton} href="/rooms">View Rooms <Arrow /></Link>
         <span className={styles.lastCallOrnament} aria-hidden="true">✳</span>
       </section>
 
-      <footer className={styles.footer}>
-        <div className={styles.footerTop}>
-          <Link className={styles.brand} href="/" aria-label="StayEasy home">
-            <span className={styles.brandMark} aria-hidden="true">S</span>
-            <span>stay<span className={styles.brandLight}>easy</span></span>
-          </Link>
-          <p>A good place to land<br />and a lovely place to linger.</p>
-          <Link className={styles.footerCta} href="/booking">Plan your stay <Arrow /></Link>
-        </div>
-        <div className={styles.footerBottom}>
-          <span>© {new Date().getFullYear()} StayEasy Hotel</span>
-          <div>
-            <Link href="/rooms">Rooms</Link>
-            <Link href="/restaurant">Restaurant</Link>
-            <Link href="/skybar">Skybar</Link>
-            <Link href="/attractions">Nearby places</Link>
-          </div>
-          <span>Made for memorable stays</span>
-        </div>
-      </footer>
+      <PublicFooter />
     </main>
   );
 }

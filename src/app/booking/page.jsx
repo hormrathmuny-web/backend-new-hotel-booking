@@ -11,10 +11,7 @@ export default async function BookingStartPage() {
   const rooms = await getRooms().catch(() => []);
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <Link className={styles.brand} href="/">stay<span>easy</span></Link>
-        <Link className={styles.backLink} href="/rooms">Browse all rooms <span aria-hidden="true">↗</span></Link>
-      </header>
+
       <section className={styles.intro}>
         <p className={styles.kicker}>Your stay starts here</p>
         <h1>Choose your<br /><em>room.</em></h1>
@@ -29,7 +26,7 @@ export default async function BookingStartPage() {
               <p>{room.description}</p>
             </div>
             <p className={styles.price}>{"$"}{room.price}<span> / night</span></p>
-            <Link href={"/booking/" + room.id} aria-label={"Book " + room.name}>Choose room <span aria-hidden="true">→</span></Link>
+            <Link href={"/booking/" + room.id} aria-label={"Book " + room.name}>Book this room <span aria-hidden="true">→</span></Link>
           </article>
         ))}
         {rooms.length === 0 && <p>Rooms are temporarily unavailable. Please try again shortly.</p>}
